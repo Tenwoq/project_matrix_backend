@@ -1,0 +1,23 @@
+package com.min.messenger.domain.repository
+
+import com.min.messenger.domain.model.Chat
+import com.min.messenger.domain.model.Message
+import com.min.messenger.domain.model.User
+import java.util.UUID
+
+interface UserRepository {
+    suspend fun create(user: User): User
+    suspend fun findById(id: UUID): User?
+    suspend fun findByUsername(username: String): User?
+    suspend fun search(query: String, limit: Int = 20): List<User>
+}
+
+interface ChatRepository {
+    suspend fun findDirectChat(firstUserId: UUID, secondUserId: UUID): Chat?
+    suspend fun createDirectChat(firstUserId: UUID, secondUserId: UUID): Chat
+    suspend fun listUserChats(userId: UUID): List<Chat>
+    suspend fun findChatForUser(chatId: UUID, userId: UUID): Chat?
+    suspend fun createMessage(message: Message): Message
+    suspend fun listMessages(chatId: UUID, limit: Int = 80): List<Message>
+    suspend fun findLastMessage(chatId: UUID): Message?
+}

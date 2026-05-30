@@ -1,0 +1,50 @@
+package com.min.messenger.data.db
+
+import javax.sql.DataSource
+
+class SchemaMigrator(private val dataSource: DataSource) {
+    fun migrate() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        id UUID PRIMARY KEY,
+                        username VARCHAR(32) NOT NULL UNIQUE,
+                        display_name VARCHAR(80) NOT NULL,
+                        password_hash VARCHAR(80) NOT NULL,
+                        matrix_user_id VARCHAR(128) NOT NULL UNIQUE,
+                        preferred_language VARCHAR(8) NOT NULL DEFAULT 'ru',
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                    )
+                    """.trimIndent()
+                )
+                statement.executeUpdate(
+                    """
+                    CREATE TABLE IF NOT EXISTS chats (
+                        id UUID PRIMARY KEY,
+                        first_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        second_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+                        CONSTRAINT chats_users_unique UNIQUE (first_user_id, second_user_id),
+                        CONSTRAINT chats_users_distinct CHECK (first_user_id <> second_user_id)
+                    )
+                    """.trimIndent()
+                )
+                statement.executeUpdate(
+                    """
+                    CREATE TABLE IF NOT EXISTS messages (
+                        id UUID PRIMARY KEY,
+                        chat_id UUID NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+                        sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        body TEXT NOT NULL,
+                        matrix_event_json TEXT NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                    )
+                    """.trimIndent()
+                )
+                statement.executeUpdate("CREATE INDEX IF NOT EXISTS messages_chat_created_idx ON messages(chat_id, created_at)")
+            }
+        }
+    }
+}
