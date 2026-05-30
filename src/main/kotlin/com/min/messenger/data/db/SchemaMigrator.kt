@@ -10,7 +10,7 @@ class SchemaMigrator(private val dataSource: DataSource) {
                     """
                     CREATE TABLE IF NOT EXISTS users (
                         id UUID PRIMARY KEY,
-                        username VARCHAR(32) NOT NULL UNIQUE,
+                        username VARCHAR(80) NOT NULL UNIQUE,
                         display_name VARCHAR(80) NOT NULL,
                         password_hash VARCHAR(80) NOT NULL,
                         matrix_user_id VARCHAR(128) NOT NULL UNIQUE,
@@ -19,6 +19,7 @@ class SchemaMigrator(private val dataSource: DataSource) {
                     )
                     """.trimIndent()
                 )
+                statement.executeUpdate("ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(80)")
                 statement.executeUpdate(
                     """
                     CREATE TABLE IF NOT EXISTS chats (

@@ -16,8 +16,8 @@ class AuthService(
 ) {
     suspend fun register(username: String, password: String, displayName: String, language: String): AuthResponse {
         val normalizedUsername = username.trim().lowercase(Locale.ROOT)
-        require(normalizedUsername.matches(Regex("[a-z0-9_]{3,32}"))) {
-            "Username must contain 3-32 latin letters, digits or underscores"
+        require(normalizedUsername.matches(Regex("[a-z0-9_.@-]{3,80}"))) {
+            "Login must contain 3-80 latin letters, digits, dots, hyphens, underscores or @"
         }
         require(password.length >= 6) { "Password must contain at least 6 characters" }
         require(displayName.trim().length in 2..80) { "Display name must contain 2-80 characters" }
@@ -29,7 +29,7 @@ class AuthService(
                 username = normalizedUsername,
                 displayName = displayName.trim(),
                 passwordHash = BCrypt.hashpw(password, BCrypt.gensalt()),
-                matrixUserId = "@$normalizedUsername:$matrixServerName",
+                matrixUserId = "@${normalizedUsername.toMatrixLocalpart()}:$matrixServerName",
                 preferredLanguage = if (language == "en") "en" else "ru",
                 createdAt = Instant.now(),
             )
@@ -44,3 +44,6 @@ class AuthService(
         return AuthResponse(jwt.createToken(user.id), user.toDto())
     }
 }
+
+private fun String.toMatrixLocalpart(): String =
+    replace(Regex("[^a-z0-9_.=-]"), "_").take(64).trim('_').ifBlank { "user" }
