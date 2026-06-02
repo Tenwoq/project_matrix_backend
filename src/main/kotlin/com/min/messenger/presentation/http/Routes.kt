@@ -3,6 +3,7 @@ package com.min.messenger.presentation.http
 import com.min.messenger.domain.model.DirectChatRequest
 import com.min.messenger.domain.model.LoginRequest
 import com.min.messenger.domain.model.RegisterRequest
+import com.min.messenger.domain.model.ConfirmRegistrationRequest
 import com.min.messenger.domain.model.SendMessageRequest
 import com.min.messenger.domain.model.toDto
 import com.min.messenger.domain.repository.UserRepository
@@ -38,9 +39,14 @@ fun Application.configureRoutes(
         }
 
         route("/api/auth") {
-            post("/register") {
+            post("/register/request-code") {
                 val request = call.receive<RegisterRequest>()
-                call.respond(HttpStatusCode.Created, authService.register(request.username, request.password, request.displayName, request.language))
+                call.respond(authService.requestRegistrationCode(request.username, request.password, request.displayName, request.language))
+            }
+
+            post("/register/confirm") {
+                val request = call.receive<ConfirmRegistrationRequest>()
+                call.respond(HttpStatusCode.Created, authService.confirmRegistration(request.email, request.code))
             }
 
             post("/login") {

@@ -1,6 +1,7 @@
 [versions]
 h2 = "2.4.240"
 hikari = "7.0.2"
+jakartaMail = "2.0.1"
 jbcrypt = "0.4"
 kotlin = "2.3.21"
 logback = "1.5.21"
@@ -9,6 +10,7 @@ trixnity = "5.5.2"
 [libraries]
 h2database-h2 = { module = "com.h2database:h2", version.ref = "h2" }
 hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
+jakarta-mail = { module = "com.sun.mail:jakarta.mail", version.ref = "jakartaMail" }
 jbcrypt = { module = "org.mindrot:jbcrypt", version.ref = "jbcrypt" }
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 postgresql = { module = "org.postgresql:postgresql", version = "42.7.10" }

@@ -1,5 +1,6 @@
 package com.min.messenger.data.repository
 
+import com.min.messenger.domain.model.PendingRegistration
 import com.min.messenger.domain.model.User
 import com.min.messenger.domain.repository.UserRepository
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,52 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
             }
         }
     }
+
+    override suspend fun upsertPendingRegistration(registration: PendingRegistration): Unit = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                """
+                INSERT INTO pending_registrations
+                    (email, display_name, password_hash, code_hash, preferred_language, expires_at, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (email) DO UPDATE SET
+                    display_name = EXCLUDED.display_name,
+                    password_hash = EXCLUDED.password_hash,
+                    code_hash = EXCLUDED.code_hash,
+                    preferred_language = EXCLUDED.preferred_language,
+                    expires_at = EXCLUDED.expires_at,
+                    created_at = EXCLUDED.created_at
+                """.trimIndent()
+            ).use { statement ->
+                statement.setString(1, registration.email)
+                statement.setString(2, registration.displayName)
+                statement.setString(3, registration.passwordHash)
+                statement.setString(4, registration.codeHash)
+                statement.setString(5, registration.preferredLanguage)
+                statement.setTimestamp(6, Timestamp.from(registration.expiresAt))
+                statement.setTimestamp(7, Timestamp.from(registration.createdAt))
+                statement.executeUpdate()
+            }
+        }
+    }
+
+    override suspend fun findPendingRegistration(email: String): PendingRegistration? = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("SELECT * FROM pending_registrations WHERE lower(email) = lower(?)").use { statement ->
+                statement.setString(1, email)
+                statement.executeQuery().use { result -> if (result.next()) result.toPendingRegistration() else null }
+            }
+        }
+    }
+
+    override suspend fun deletePendingRegistration(email: String): Unit = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("DELETE FROM pending_registrations WHERE lower(email) = lower(?)").use { statement ->
+                statement.setString(1, email)
+                statement.executeUpdate()
+            }
+        }
+    }
 }
 
 private fun ResultSet.toUser(): User = User(
@@ -80,5 +127,15 @@ private fun ResultSet.toUser(): User = User(
     passwordHash = getString("password_hash"),
     matrixUserId = getString("matrix_user_id"),
     preferredLanguage = getString("preferred_language"),
+    createdAt = getTimestamp("created_at").toInstant(),
+)
+
+private fun ResultSet.toPendingRegistration(): PendingRegistration = PendingRegistration(
+    email = getString("email"),
+    displayName = getString("display_name"),
+    passwordHash = getString("password_hash"),
+    codeHash = getString("code_hash"),
+    preferredLanguage = getString("preferred_language"),
+    expiresAt = getTimestamp("expires_at").toInstant(),
     createdAt = getTimestamp("created_at").toInstant(),
 )

@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets
 
 data class AppSettings(
     val database: DatabaseSettings,
+    val email: EmailSettings,
     val jwt: JwtSettings,
     val matrixServerName: String,
 ) {
@@ -13,6 +14,14 @@ data class AppSettings(
         fun load(): AppSettings {
             return AppSettings(
                 database = DatabaseSettings.fromUrl(readRequired("MIN_DATABASE_URL")),
+                email = EmailSettings(
+                    host = read("MIN_SMTP_HOST"),
+                    port = read("MIN_SMTP_PORT")?.toIntOrNull() ?: 587,
+                    username = read("MIN_SMTP_USERNAME"),
+                    password = read("MIN_SMTP_PASSWORD"),
+                    fromAddress = read("MIN_SMTP_FROM") ?: read("MIN_SMTP_USERNAME") ?: "no-reply@min.local",
+                    startTls = read("MIN_SMTP_STARTTLS")?.toBooleanStrictOrNull() ?: true,
+                ),
                 jwt = JwtSettings(
                     secret = readRequired("MIN_JWT_SECRET"),
                     issuer = read("MIN_JWT_ISSUER") ?: "min-messenger",
@@ -23,6 +32,18 @@ data class AppSettings(
             )
         }
     }
+}
+
+data class EmailSettings(
+    val host: String?,
+    val port: Int,
+    val username: String?,
+    val password: String?,
+    val fromAddress: String,
+    val startTls: Boolean,
+) {
+    val isConfigured: Boolean
+        get() = !host.isNullOrBlank() && !username.isNullOrBlank() && !password.isNullOrBlank()
 }
 
 data class JwtSettings(

@@ -8,6 +8,7 @@ import com.min.messenger.data.repository.JdbcUserRepository
 import com.min.messenger.domain.service.AuthService
 import com.min.messenger.domain.service.ChatService
 import com.min.messenger.domain.service.JwtService
+import com.min.messenger.domain.service.SmtpEmailSender
 import com.min.messenger.presentation.http.configureHttp
 import com.min.messenger.presentation.http.configureRoutes
 import com.min.messenger.presentation.http.configureSecurity
@@ -36,7 +37,7 @@ fun Application.module() {
     val userRepository = JdbcUserRepository(dataSource)
     val chatRepository = JdbcChatRepository(dataSource)
     val broker = ChatEventBroker()
-    val authService = AuthService(userRepository, jwtService, settings.matrixServerName)
+    val authService = AuthService(userRepository, jwtService, settings.matrixServerName, SmtpEmailSender(settings.email))
     val chatService = ChatService(chatRepository, userRepository, broker)
 
     configureSerialization()

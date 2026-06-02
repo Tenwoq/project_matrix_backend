@@ -2,6 +2,7 @@ package com.min.messenger.domain.repository
 
 import com.min.messenger.domain.model.Chat
 import com.min.messenger.domain.model.Message
+import com.min.messenger.domain.model.PendingRegistration
 import com.min.messenger.domain.model.User
 import java.util.UUID
 
@@ -10,6 +11,9 @@ interface UserRepository {
     suspend fun findById(id: UUID): User?
     suspend fun findByUsername(username: String): User?
     suspend fun search(query: String, limit: Int = 20): List<User>
+    suspend fun upsertPendingRegistration(registration: PendingRegistration)
+    suspend fun findPendingRegistration(email: String): PendingRegistration?
+    suspend fun deletePendingRegistration(email: String)
 }
 
 interface ChatRepository {

@@ -22,6 +22,19 @@ class SchemaMigrator(private val dataSource: DataSource) {
                 statement.executeUpdate("ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(80)")
                 statement.executeUpdate(
                     """
+                    CREATE TABLE IF NOT EXISTS pending_registrations (
+                        email VARCHAR(80) PRIMARY KEY,
+                        display_name VARCHAR(80) NOT NULL,
+                        password_hash VARCHAR(80) NOT NULL,
+                        code_hash VARCHAR(80) NOT NULL,
+                        preferred_language VARCHAR(8) NOT NULL DEFAULT 'ru',
+                        expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+                    )
+                    """.trimIndent()
+                )
+                statement.executeUpdate(
+                    """
                     CREATE TABLE IF NOT EXISTS chats (
                         id UUID PRIMARY KEY,
                         first_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

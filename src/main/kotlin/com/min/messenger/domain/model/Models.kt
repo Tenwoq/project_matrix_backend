@@ -30,6 +30,16 @@ data class Message(
     val createdAt: Instant,
 )
 
+data class PendingRegistration(
+    val email: String,
+    val displayName: String,
+    val passwordHash: String,
+    val codeHash: String,
+    val preferredLanguage: String,
+    val expiresAt: Instant,
+    val createdAt: Instant,
+)
+
 @Serializable
 data class UserDto(
     val id: String,
@@ -50,6 +60,17 @@ data class RegisterRequest(
     val password: String,
     val displayName: String,
     val language: String = "ru",
+)
+
+@Serializable
+data class ConfirmRegistrationRequest(
+    val email: String,
+    val code: String,
+)
+
+@Serializable
+data class CodeResponse(
+    val message: String,
 )
 
 @Serializable

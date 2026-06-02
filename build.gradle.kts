@@ -31,6 +31,7 @@ dependencies {
     implementation(ktorLibs.server.websockets)
     implementation(libs.hikari)
     implementation(libs.h2database.h2)
+    implementation(libs.jakarta.mail)
     implementation(libs.jbcrypt)
     implementation(libs.logback.classic)
     implementation(libs.postgresql)
