@@ -1,19 +1,14 @@
 package com.min.messenger
 
 import com.min.messenger.config.AppSettings
-import com.min.messenger.config.EmailMode
 import com.min.messenger.data.db.DatabaseFactory
 import com.min.messenger.data.db.SchemaMigrator
 import com.min.messenger.data.repository.JdbcChatRepository
 import com.min.messenger.data.repository.JdbcUserRepository
-import com.min.messenger.domain.service.AuthService
 import com.min.messenger.domain.service.ChatService
-import com.min.messenger.domain.service.ConsoleEmailSender
-import com.min.messenger.domain.service.JwtService
-import com.min.messenger.domain.service.SmtpEmailSender
+import com.min.messenger.domain.service.FirebaseAuthenticationService
 import com.min.messenger.presentation.http.configureHttp
 import com.min.messenger.presentation.http.configureRoutes
-import com.min.messenger.presentation.http.configureSecurity
 import com.min.messenger.presentation.http.configureSerialization
 import com.min.messenger.presentation.http.configureStatusPages
 import com.min.messenger.presentation.http.configureWebSockets
@@ -35,21 +30,15 @@ fun Application.module() {
 
     SchemaMigrator(dataSource).migrate()
 
-    val jwtService = JwtService(settings.jwt)
     val userRepository = JdbcUserRepository(dataSource)
     val chatRepository = JdbcChatRepository(dataSource)
     val broker = ChatEventBroker()
-    val emailSender = when (settings.email.mode) {
-        EmailMode.CONSOLE -> ConsoleEmailSender()
-        EmailMode.SMTP -> SmtpEmailSender(settings.email)
-    }
-    val authService = AuthService(userRepository, jwtService, settings.matrixServerName, emailSender)
+    val firebaseAuthentication = FirebaseAuthenticationService(settings.firebase, userRepository, settings.matrixServerName)
     val chatService = ChatService(chatRepository, userRepository, broker)
 
     configureSerialization()
     configureHttp()
     configureStatusPages()
     configureWebSockets()
-    configureSecurity(settings.jwt)
-    configureRoutes(authService, chatService, userRepository, jwtService, broker)
+    configureRoutes(firebaseAuthentication, chatService, userRepository, broker)
 }

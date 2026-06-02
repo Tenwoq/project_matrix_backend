@@ -15,17 +15,18 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
         dataSource.connection.use { connection ->
             connection.prepareStatement(
                 """
-                INSERT INTO users (id, username, display_name, password_hash, matrix_user_id, preferred_language, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO users (id, firebase_uid, username, display_name, password_hash, matrix_user_id, preferred_language, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent()
             ).use { statement ->
                 statement.setObject(1, user.id)
-                statement.setString(2, user.username)
-                statement.setString(3, user.displayName)
-                statement.setString(4, user.passwordHash)
-                statement.setString(5, user.matrixUserId)
-                statement.setString(6, user.preferredLanguage)
-                statement.setTimestamp(7, Timestamp.from(user.createdAt))
+                statement.setString(2, user.firebaseUid)
+                statement.setString(3, user.username)
+                statement.setString(4, user.displayName)
+                statement.setString(5, user.passwordHash)
+                statement.setString(6, user.matrixUserId)
+                statement.setString(7, user.preferredLanguage)
+                statement.setTimestamp(8, Timestamp.from(user.createdAt))
                 statement.executeUpdate()
             }
         }
@@ -41,6 +42,15 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
         }
     }
 
+    override suspend fun findByFirebaseUid(firebaseUid: String): User? = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("SELECT * FROM users WHERE firebase_uid = ?").use { statement ->
+                statement.setString(1, firebaseUid)
+                statement.executeQuery().use { result -> if (result.next()) result.toUser() else null }
+            }
+        }
+    }
+
     override suspend fun findByUsername(username: String): User? = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             connection.prepareStatement("SELECT * FROM users WHERE lower(username) = lower(?)").use { statement ->
@@ -48,6 +58,17 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
                 statement.executeQuery().use { result -> if (result.next()) result.toUser() else null }
             }
         }
+    }
+
+    override suspend fun attachFirebaseUid(userId: UUID, firebaseUid: String): User? = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("UPDATE users SET firebase_uid = ? WHERE id = ?").use { statement ->
+                statement.setString(1, firebaseUid)
+                statement.setObject(2, userId)
+                statement.executeUpdate()
+            }
+        }
+        findById(userId)
     }
 
     override suspend fun search(query: String, limit: Int): List<User> = withContext(Dispatchers.IO) {
@@ -122,6 +143,7 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
 
 private fun ResultSet.toUser(): User = User(
     id = getObject("id", UUID::class.java),
+    firebaseUid = getString("firebase_uid"),
     username = getString("username"),
     displayName = getString("display_name"),
     passwordHash = getString("password_hash"),

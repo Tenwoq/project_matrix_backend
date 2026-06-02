@@ -1,7 +1,7 @@
 package com.min.messenger.presentation.ws
 
 import com.min.messenger.domain.service.ChatService
-import com.min.messenger.domain.service.JwtService
+import com.min.messenger.domain.service.FirebaseAuthenticationService
 import io.ktor.server.routing.Route
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
@@ -11,15 +11,15 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
-fun Route.chatEventsRoute(chatService: ChatService, jwtService: JwtService, broker: ChatEventBroker) {
+fun Route.chatEventsRoute(chatService: ChatService, firebaseAuthentication: FirebaseAuthenticationService, broker: ChatEventBroker) {
     webSocket("/api/chats/{chatId}/events") {
         val token = call.request.queryParameters["token"]
-        val userId = token?.let(jwtService::userIdFromToken)
         val chatId = call.parameters["chatId"]?.let(UUID::fromString)
-        if (userId == null || chatId == null) {
+        if (token == null || chatId == null) {
             close()
             return@webSocket
         }
+        val userId = firebaseAuthentication.authenticate(token).id
 
         chatService.listMessages(userId, chatId)
         val collector = launch {

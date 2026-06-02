@@ -1,23 +1,18 @@
 package com.min.messenger.presentation.http
 
+import com.min.messenger.domain.model.FirebaseAuthRequest
 import com.min.messenger.domain.model.DirectChatRequest
-import com.min.messenger.domain.model.LoginRequest
-import com.min.messenger.domain.model.RegisterRequest
-import com.min.messenger.domain.model.ConfirmRegistrationRequest
 import com.min.messenger.domain.model.SendMessageRequest
 import com.min.messenger.domain.model.toDto
 import com.min.messenger.domain.repository.UserRepository
-import com.min.messenger.domain.service.AuthService
 import com.min.messenger.domain.service.ChatService
-import com.min.messenger.domain.service.JwtService
+import com.min.messenger.domain.service.FirebaseAuthenticationService
 import com.min.messenger.presentation.ws.ChatEventBroker
 import com.min.messenger.presentation.ws.chatEventsRoute
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.HttpHeaders
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
-import io.ktor.server.auth.authenticate
-import io.ktor.server.auth.jwt.JWTPrincipal
-import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
@@ -27,10 +22,9 @@ import io.ktor.server.routing.routing
 import java.util.UUID
 
 fun Application.configureRoutes(
-    authService: AuthService,
+    firebaseAuthentication: FirebaseAuthenticationService,
     chatService: ChatService,
     userRepository: UserRepository,
-    jwtService: JwtService,
     broker: ChatEventBroker,
 ) {
     routing {
@@ -39,60 +33,60 @@ fun Application.configureRoutes(
         }
 
         route("/api/auth") {
-            post("/register/request-code") {
-                val request = call.receive<RegisterRequest>()
-                call.respond(authService.requestRegistrationCode(request.username, request.password, request.displayName, request.language))
-            }
-
-            post("/register/confirm") {
-                val request = call.receive<ConfirmRegistrationRequest>()
-                call.respond(HttpStatusCode.Created, authService.confirmRegistration(request.email, request.code))
-            }
-
-            post("/login") {
-                val request = call.receive<LoginRequest>()
-                call.respond(authService.login(request.username, request.password))
+            post("/firebase") {
+                val request = call.receive<FirebaseAuthRequest>()
+                val user = firebaseAuthentication.authenticate(request.idToken)
+                call.respond(com.min.messenger.domain.model.AuthResponse(request.idToken, user.toDto()))
             }
         }
 
-        authenticate("auth-jwt") {
-            get("/api/profile") {
-                val user = userRepository.findById(call.userId()) ?: error("User not found")
+        route("/api") {
+            get("/profile") {
+                val user = call.firebaseUser(firebaseAuthentication)
                 call.respond(user.toDto())
             }
 
-            get("/api/users/search") {
+            get("/users/search") {
+                val owner = call.firebaseUser(firebaseAuthentication)
                 val query = call.request.queryParameters["query"].orEmpty()
-                call.respond(userRepository.search(query).filterNot { it.id == call.userId() }.map { it.toDto() })
+                call.respond(userRepository.search(query).filterNot { it.id == owner.id }.map { it.toDto() })
             }
 
-            route("/api/chats") {
+            route("/chats") {
                 get {
-                    call.respond(chatService.listChats(call.userId()))
+                    call.respond(chatService.listChats(call.firebaseUser(firebaseAuthentication).id))
                 }
 
                 post("/direct") {
+                    val owner = call.firebaseUser(firebaseAuthentication)
                     val request = call.receive<DirectChatRequest>()
-                    call.respond(HttpStatusCode.Created, chatService.getOrCreateDirectChat(call.userId(), UUID.fromString(request.userId)))
+                    call.respond(HttpStatusCode.Created, chatService.getOrCreateDirectChat(owner.id, UUID.fromString(request.userId)))
                 }
 
                 get("/{chatId}/messages") {
-                    call.respond(chatService.listMessages(call.userId(), call.chatId()))
+                    call.respond(chatService.listMessages(call.firebaseUser(firebaseAuthentication).id, call.chatId()))
                 }
 
                 post("/{chatId}/messages") {
+                    val owner = call.firebaseUser(firebaseAuthentication)
                     val request = call.receive<SendMessageRequest>()
-                    call.respond(HttpStatusCode.Created, chatService.sendMessage(call.userId(), call.chatId(), request.body))
+                    call.respond(HttpStatusCode.Created, chatService.sendMessage(owner.id, call.chatId(), request.body))
                 }
             }
         }
 
-        chatEventsRoute(chatService, jwtService, broker)
+        chatEventsRoute(chatService, firebaseAuthentication, broker)
     }
 }
 
-private fun ApplicationCall.userId(): UUID =
-    UUID.fromString(principal<JWTPrincipal>()?.subject ?: error("Unauthorized"))
+private suspend fun ApplicationCall.firebaseUser(firebaseAuthentication: FirebaseAuthenticationService) =
+    firebaseAuthentication.authenticate(bearerToken())
+
+private fun ApplicationCall.bearerToken(): String {
+    val header = request.headers[HttpHeaders.Authorization].orEmpty()
+    return header.removePrefix("Bearer ").takeIf { it != header && it.isNotBlank() }
+        ?: throw IllegalArgumentException("Missing Firebase bearer token")
+}
 
 private fun ApplicationCall.chatId(): UUID =
     UUID.fromString(parameters["chatId"] ?: throw IllegalArgumentException("Invalid chat id"))

@@ -6,6 +6,7 @@ import java.util.UUID
 
 data class User(
     val id: UUID,
+    val firebaseUid: String?,
     val username: String,
     val displayName: String,
     val passwordHash: String,
@@ -29,6 +30,9 @@ data class Message(
     val matrixEventJson: String,
     val createdAt: Instant,
 )
+
+@Serializable
+data class FirebaseAuthRequest(val idToken: String)
 
 data class PendingRegistration(
     val email: String,

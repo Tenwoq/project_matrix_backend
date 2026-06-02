@@ -10,6 +10,7 @@ class SchemaMigrator(private val dataSource: DataSource) {
                     """
                     CREATE TABLE IF NOT EXISTS users (
                         id UUID PRIMARY KEY,
+                        firebase_uid VARCHAR(128) UNIQUE,
                         username VARCHAR(80) NOT NULL UNIQUE,
                         display_name VARCHAR(80) NOT NULL,
                         password_hash VARCHAR(80) NOT NULL,
@@ -20,6 +21,7 @@ class SchemaMigrator(private val dataSource: DataSource) {
                     """.trimIndent()
                 )
                 statement.executeUpdate("ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(80)")
+                statement.executeUpdate("ALTER TABLE users ADD COLUMN IF NOT EXISTS firebase_uid VARCHAR(128) UNIQUE")
                 if (connection.metaData.databaseProductName.equals("PostgreSQL", ignoreCase = true)) {
                     statement.executeUpdate("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (lower(username))")
                 }

@@ -9,7 +9,9 @@ import java.util.UUID
 interface UserRepository {
     suspend fun create(user: User): User
     suspend fun findById(id: UUID): User?
+    suspend fun findByFirebaseUid(firebaseUid: String): User?
     suspend fun findByUsername(username: String): User?
+    suspend fun attachFirebaseUid(userId: UUID, firebaseUid: String): User?
     suspend fun search(query: String, limit: Int = 20): List<User>
     suspend fun upsertPendingRegistration(registration: PendingRegistration)
     suspend fun findPendingRegistration(email: String): PendingRegistration?
