@@ -24,7 +24,7 @@ class AuthService(
     suspend fun requestRegistrationCode(username: String, password: String, displayName: String, language: String): CodeResponse {
         val email = username.normalizeEmail()
         validateRegistration(email, password, displayName)
-        check(users.findByUsername(email) == null) { "Email is already registered" }
+        check(users.findByUsername(email) == null) { emailAlreadyUsedMessage(language) }
 
         val code = (random.nextInt(900_000) + 100_000).toString()
         val preferredLanguage = if (language == "en") "en" else "ru"
@@ -50,7 +50,7 @@ class AuthService(
         val pending = users.findPendingRegistration(normalizedEmail) ?: error("Confirmation code was not requested")
         check(pending.expiresAt.isAfter(Instant.now())) { "Confirmation code has expired" }
         check(BCrypt.checkpw(code.trim(), pending.codeHash)) { "Invalid confirmation code" }
-        check(users.findByUsername(normalizedEmail) == null) { "Email is already registered" }
+        check(users.findByUsername(normalizedEmail) == null) { emailAlreadyUsedMessage(pending.preferredLanguage) }
 
         val user = users.create(
             User(
@@ -85,6 +85,9 @@ private fun validateRegistration(email: String, password: String, displayName: S
 }
 
 private fun String.normalizeEmail(): String = trim().lowercase(Locale.ROOT)
+
+private fun emailAlreadyUsedMessage(language: String): String =
+    if (language == "en") "Email is already used for another account" else "Email уже используется для другого аккаунта"
 
 private fun String.toMatrixLocalpart(): String =
     replace(Regex("[^a-z0-9_.=-]"), "_").take(64).trim('_').ifBlank { "user" }

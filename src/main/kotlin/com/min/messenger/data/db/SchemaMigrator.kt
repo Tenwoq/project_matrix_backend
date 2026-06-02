@@ -20,6 +20,9 @@ class SchemaMigrator(private val dataSource: DataSource) {
                     """.trimIndent()
                 )
                 statement.executeUpdate("ALTER TABLE users ALTER COLUMN username TYPE VARCHAR(80)")
+                if (connection.metaData.databaseProductName.equals("PostgreSQL", ignoreCase = true)) {
+                    statement.executeUpdate("CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_unique ON users (lower(username))")
+                }
                 statement.executeUpdate(
                     """
                     CREATE TABLE IF NOT EXISTS pending_registrations (
