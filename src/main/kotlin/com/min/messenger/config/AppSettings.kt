@@ -15,6 +15,7 @@ data class AppSettings(
             return AppSettings(
                 database = DatabaseSettings.fromUrl(readRequired("MIN_DATABASE_URL")),
                 email = EmailSettings(
+                    mode = EmailMode.from(read("MIN_EMAIL_MODE")),
                     host = read("MIN_SMTP_HOST"),
                     port = read("MIN_SMTP_PORT")?.toIntOrNull() ?: 587,
                     username = read("MIN_SMTP_USERNAME"),
@@ -34,7 +35,18 @@ data class AppSettings(
     }
 }
 
+enum class EmailMode {
+    SMTP,
+    CONSOLE;
+
+    companion object {
+        fun from(raw: String?): EmailMode =
+            if (raw.equals("console", ignoreCase = true)) CONSOLE else SMTP
+    }
+}
+
 data class EmailSettings(
+    val mode: EmailMode,
     val host: String?,
     val port: Int,
     val username: String?,

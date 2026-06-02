@@ -2,6 +2,7 @@ package com.min.messenger.domain.service
 
 import com.min.messenger.config.EmailSettings
 import jakarta.mail.Authenticator
+import jakarta.mail.AuthenticationFailedException
 import jakarta.mail.Message
 import jakarta.mail.PasswordAuthentication
 import jakarta.mail.Session
@@ -14,10 +15,20 @@ interface EmailSender {
     fun sendRegistrationCode(email: String, code: String, language: String)
 }
 
+class ConsoleEmailSender : EmailSender {
+    override fun sendRegistrationCode(email: String, code: String, language: String) {
+        println("MIN confirmation code for $email: $code")
+    }
+}
+
 class SmtpEmailSender(private val settings: EmailSettings) : EmailSender {
     override fun sendRegistrationCode(email: String, code: String, language: String) {
         check(settings.isConfigured) {
-            "SMTP is not configured. Set MIN_SMTP_HOST, MIN_SMTP_USERNAME, MIN_SMTP_PASSWORD and MIN_SMTP_FROM"
+            if (language == "en") {
+                "SMTP is not configured"
+            } else {
+                "SMTP не настроен"
+            }
         }
 
         val properties = Properties().apply {
@@ -47,6 +58,17 @@ class SmtpEmailSender(private val settings: EmailSettings) : EmailSender {
             setSubject(subject, Charsets.UTF_8.name())
             setText(body, Charsets.UTF_8.name())
         }
-        Transport.send(message)
+        try {
+            Transport.send(message)
+        } catch (cause: AuthenticationFailedException) {
+            throw IllegalStateException(
+                if (language == "en") {
+                    "SMTP username or app password is incorrect"
+                } else {
+                    "Неверная почта SMTP или пароль приложения"
+                },
+                cause,
+            )
+        }
     }
 }

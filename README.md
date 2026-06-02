@@ -18,6 +18,12 @@ export MIN_SMTP_FROM='your-email@gmail.com'
 ./gradlew run
 ```
 
+For local development without SMTP, print confirmation codes to the server console:
+
+```bash
+export MIN_EMAIL_MODE='console'
+```
+
 The API is available at `http://localhost:8080`.
 
 ## Main API

@@ -1,12 +1,14 @@
 package com.min.messenger
 
 import com.min.messenger.config.AppSettings
+import com.min.messenger.config.EmailMode
 import com.min.messenger.data.db.DatabaseFactory
 import com.min.messenger.data.db.SchemaMigrator
 import com.min.messenger.data.repository.JdbcChatRepository
 import com.min.messenger.data.repository.JdbcUserRepository
 import com.min.messenger.domain.service.AuthService
 import com.min.messenger.domain.service.ChatService
+import com.min.messenger.domain.service.ConsoleEmailSender
 import com.min.messenger.domain.service.JwtService
 import com.min.messenger.domain.service.SmtpEmailSender
 import com.min.messenger.presentation.http.configureHttp
@@ -37,7 +39,11 @@ fun Application.module() {
     val userRepository = JdbcUserRepository(dataSource)
     val chatRepository = JdbcChatRepository(dataSource)
     val broker = ChatEventBroker()
-    val authService = AuthService(userRepository, jwtService, settings.matrixServerName, SmtpEmailSender(settings.email))
+    val emailSender = when (settings.email.mode) {
+        EmailMode.CONSOLE -> ConsoleEmailSender()
+        EmailMode.SMTP -> SmtpEmailSender(settings.email)
+    }
+    val authService = AuthService(userRepository, jwtService, settings.matrixServerName, emailSender)
     val chatService = ChatService(chatRepository, userRepository, broker)
 
     configureSerialization()
