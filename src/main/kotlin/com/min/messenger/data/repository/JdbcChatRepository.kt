@@ -6,6 +6,7 @@ import com.min.messenger.domain.repository.ChatRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.sql.ResultSet
+import java.sql.Timestamp
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -88,7 +89,7 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
                 statement.setObject(3, message.senderId)
                 statement.setString(4, message.body)
                 statement.setString(5, message.matrixEventJson)
-                statement.setObject(6, message.createdAt)
+                statement.setTimestamp(6, Timestamp.from(message.createdAt))
                 statement.executeUpdate()
             }
         }

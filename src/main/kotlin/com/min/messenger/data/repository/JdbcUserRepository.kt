@@ -5,6 +5,7 @@ import com.min.messenger.domain.repository.UserRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.sql.ResultSet
+import java.sql.Timestamp
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -23,7 +24,7 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
                 statement.setString(4, user.passwordHash)
                 statement.setString(5, user.matrixUserId)
                 statement.setString(6, user.preferredLanguage)
-                statement.setObject(7, user.createdAt)
+                statement.setTimestamp(7, Timestamp.from(user.createdAt))
                 statement.executeUpdate()
             }
         }
