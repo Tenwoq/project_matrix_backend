@@ -15,18 +15,19 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
         dataSource.connection.use { connection ->
             connection.prepareStatement(
                 """
-                INSERT INTO users (id, firebase_uid, username, display_name, password_hash, matrix_user_id, preferred_language, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO users (id, firebase_uid, username, display_name, profile_status, password_hash, matrix_user_id, preferred_language, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent()
             ).use { statement ->
                 statement.setObject(1, user.id)
                 statement.setString(2, user.firebaseUid)
                 statement.setString(3, user.username)
                 statement.setString(4, user.displayName)
-                statement.setString(5, user.passwordHash)
-                statement.setString(6, user.matrixUserId)
-                statement.setString(7, user.preferredLanguage)
-                statement.setTimestamp(8, Timestamp.from(user.createdAt))
+                statement.setString(5, user.profileStatus)
+                statement.setString(6, user.passwordHash)
+                statement.setString(7, user.matrixUserId)
+                statement.setString(8, user.preferredLanguage)
+                statement.setTimestamp(9, Timestamp.from(user.createdAt))
                 statement.executeUpdate()
             }
         }
@@ -65,6 +66,24 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
             connection.prepareStatement("UPDATE users SET firebase_uid = ? WHERE id = ?").use { statement ->
                 statement.setString(1, firebaseUid)
                 statement.setObject(2, userId)
+                statement.executeUpdate()
+            }
+        }
+        findById(userId)
+    }
+
+    override suspend fun updateProfile(userId: UUID, displayName: String, profileStatus: String): User? = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                """
+                UPDATE users
+                SET display_name = ?, profile_status = ?
+                WHERE id = ?
+                """.trimIndent()
+            ).use { statement ->
+                statement.setString(1, displayName)
+                statement.setString(2, profileStatus)
+                statement.setObject(3, userId)
                 statement.executeUpdate()
             }
         }
@@ -146,6 +165,7 @@ private fun ResultSet.toUser(): User = User(
     firebaseUid = getString("firebase_uid"),
     username = getString("username"),
     displayName = getString("display_name"),
+    profileStatus = getString("profile_status"),
     passwordHash = getString("password_hash"),
     matrixUserId = getString("matrix_user_id"),
     preferredLanguage = getString("preferred_language"),

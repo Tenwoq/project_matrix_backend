@@ -3,6 +3,7 @@ package com.min.messenger.presentation.http
 import com.min.messenger.domain.model.FirebaseAuthRequest
 import com.min.messenger.domain.model.DirectChatRequest
 import com.min.messenger.domain.model.SendMessageRequest
+import com.min.messenger.domain.model.UpdateProfileRequest
 import com.min.messenger.domain.model.toDto
 import com.min.messenger.domain.repository.UserRepository
 import com.min.messenger.domain.service.ChatService
@@ -17,6 +18,7 @@ import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import java.util.UUID
@@ -44,6 +46,17 @@ fun Application.configureRoutes(
             get("/profile") {
                 val user = call.firebaseUser(firebaseAuthentication)
                 call.respond(user.toDto())
+            }
+
+            put("/profile") {
+                val user = call.firebaseUser(firebaseAuthentication)
+                val request = call.receive<UpdateProfileRequest>()
+                val displayName = request.displayName.trim().take(80)
+                val profileStatus = request.profileStatus.trim().take(140)
+                require(displayName.isNotBlank()) { "Display name is required" }
+                val updated = userRepository.updateProfile(user.id, displayName, profileStatus)
+                    ?: throw IllegalArgumentException("User not found")
+                call.respond(updated.toDto())
             }
 
             get("/users/search") {

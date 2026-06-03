@@ -9,6 +9,7 @@ data class User(
     val firebaseUid: String?,
     val username: String,
     val displayName: String,
+    val profileStatus: String,
     val passwordHash: String,
     val matrixUserId: String,
     val preferredLanguage: String,
@@ -49,7 +50,14 @@ data class UserDto(
     val id: String,
     val username: String,
     val displayName: String,
+    val profileStatus: String,
     val matrixUserId: String,
+)
+
+@Serializable
+data class UpdateProfileRequest(
+    val displayName: String,
+    val profileStatus: String,
 )
 
 @Serializable
@@ -111,6 +119,7 @@ fun User.toDto(): UserDto = UserDto(
     id = id.toString(),
     username = username,
     displayName = displayName,
+    profileStatus = profileStatus,
     matrixUserId = matrixUserId,
 )
 

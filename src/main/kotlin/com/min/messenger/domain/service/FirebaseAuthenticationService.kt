@@ -46,6 +46,7 @@ class FirebaseAuthenticationService(
                 firebaseUid = token.uid,
                 username = email,
                 displayName = token.name?.takeIf { it.isNotBlank() } ?: email.substringBefore("@"),
+                profileStatus = "",
                 passwordHash = BCrypt.hashpw("firebase:${token.uid}", BCrypt.gensalt()),
                 matrixUserId = "@${email.toMatrixLocalpart()}:$matrixServerName",
                 preferredLanguage = "ru",
