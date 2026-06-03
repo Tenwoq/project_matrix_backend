@@ -12,10 +12,12 @@ fi
 
 java_home_path="${JAVA_HOME:-}"
 java_path="$PATH"
+java_tool_options="${JAVA_TOOL_OPTIONS:-}"
 if command -v /usr/libexec/java_home >/dev/null 2>&1; then
   java_home_path="$(/usr/libexec/java_home -v 21)"
   java_path="$java_home_path/bin:$PATH"
 fi
+java_tool_options="$java_tool_options -Djava.net.preferIPv4Stack=true -Djava.net.preferIPv6Addresses=false"
 
 required_vars=(
   MIN_DATABASE_URL
@@ -31,4 +33,4 @@ for name in "${required_vars[@]}"; do
   fi
 done
 
-env JAVA_HOME="$java_home_path" PATH="$java_path" ./gradlew run
+env JAVA_HOME="$java_home_path" PATH="$java_path" JAVA_TOOL_OPTIONS="$java_tool_options" ./gradlew run
