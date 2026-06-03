@@ -10,9 +10,11 @@ if [ -f ".env.local" ]; then
   set +a
 fi
 
+java_home_path="${JAVA_HOME:-}"
+java_path="$PATH"
 if command -v /usr/libexec/java_home >/dev/null 2>&1; then
-  export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
-  export PATH="$JAVA_HOME/bin:$PATH"
+  java_home_path="$(/usr/libexec/java_home -v 21)"
+  java_path="$java_home_path/bin:$PATH"
 fi
 
 required_vars=(
@@ -29,4 +31,4 @@ for name in "${required_vars[@]}"; do
   fi
 done
 
-./gradlew run
+env JAVA_HOME="$java_home_path" PATH="$java_path" ./gradlew run
