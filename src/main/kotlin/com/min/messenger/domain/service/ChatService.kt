@@ -21,7 +21,7 @@ class ChatService(
         require(ownerId != companionId) { "You cannot create chat with yourself" }
         val companion = users.findById(companionId) ?: error("User not found")
         val chat = chats.findDirectChat(ownerId, companionId) ?: chats.createDirectChat(ownerId, companionId)
-        val lastMessage = chats.findLastMessage(chat.id)?.toDto()
+        val lastMessage = chats.findLastMessage(chat.id, ownerId)?.toDto()
         val unreadCount = chats.countUnreadMessages(chat.id, ownerId)
         return ChatDto(chat.id.toString(), companion.toDto(), lastMessage, chat.createdAt.toString(), unreadCount)
     }
@@ -35,7 +35,7 @@ class ChatService(
             ChatDto(
                 id = chat.id.toString(),
                 companion = companion.toDto(),
-                lastMessage = chats.findLastMessage(chat.id)?.toDto(),
+                lastMessage = chats.findLastMessage(chat.id, ownerId)?.toDto(),
                 createdAt = chat.createdAt.toString(),
                 unreadCount = chats.countUnreadMessages(chat.id, ownerId),
             )
@@ -44,7 +44,7 @@ class ChatService(
 
     suspend fun listMessages(ownerId: UUID, chatId: UUID): List<MessageDto> {
         chats.findChatForUser(chatId, ownerId) ?: error("Chat not found")
-        return chats.listMessages(chatId).map { it.toDto() }
+        return chats.listMessages(chatId, ownerId).map { it.toDto() }
     }
 
     suspend fun sendMessage(ownerId: UUID, chatId: UUID, body: String): MessageDto {
@@ -65,6 +65,7 @@ class ChatService(
                 createdAt = createdAt,
                 deliveredAt = null,
                 readAt = null,
+                deletedAt = null,
             )
         ).toDto()
         broker.publish(chat.id, message)
@@ -78,5 +79,23 @@ class ChatService(
             .also { messages ->
                 messages.forEach { broker.publish(chat.id, it) }
             }
+    }
+
+    suspend fun deleteMessage(ownerId: UUID, chatId: UUID, messageId: UUID, scope: String): MessageDto? {
+        val chat = chats.findChatForUser(chatId, ownerId) ?: error("Chat not found")
+        val message = chats.findMessage(messageId) ?: error("Message not found")
+        require(message.chatId == chat.id) { "Message not found" }
+        require(message.senderId == ownerId) { "You can delete only your own messages" }
+
+        return when (scope) {
+            "all" -> {
+                val deleted = chats.deleteMessageForAll(message.id, Instant.now()) ?: error("Message not found")
+                deleted.toDto().also { broker.publish(chat.id, it) }
+            }
+            else -> {
+                chats.hideMessageForUser(message.id, ownerId)
+                null
+            }
+        }
     }
 }

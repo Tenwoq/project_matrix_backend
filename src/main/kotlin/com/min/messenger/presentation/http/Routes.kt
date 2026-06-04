@@ -16,6 +16,7 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
@@ -100,6 +101,18 @@ fun Application.configureRoutes(
                 put("/{chatId}/messages/read") {
                     val owner = call.firebaseUser(firebaseAuthentication)
                     call.respond(chatService.markMessagesRead(owner.id, call.chatId()))
+                }
+
+                delete("/{chatId}/messages/{messageId}") {
+                    val owner = call.firebaseUser(firebaseAuthentication)
+                    val messageId = UUID.fromString(call.parameters["messageId"] ?: throw IllegalArgumentException("Invalid message id"))
+                    val scope = call.request.queryParameters["scope"].orEmpty().ifBlank { "me" }
+                    val deleted = chatService.deleteMessage(owner.id, call.chatId(), messageId, scope)
+                    if (deleted == null) {
+                        call.respond(HttpStatusCode.NoContent)
+                    } else {
+                        call.respond(deleted)
+                    }
                 }
             }
         }

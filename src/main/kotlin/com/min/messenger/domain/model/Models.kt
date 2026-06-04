@@ -32,6 +32,7 @@ data class Message(
     val createdAt: Instant,
     val deliveredAt: Instant?,
     val readAt: Instant?,
+    val deletedAt: Instant?,
 )
 
 @Serializable
@@ -119,6 +120,7 @@ data class MessageDto(
     val createdAt: String,
     val deliveredAt: String? = null,
     val readAt: String? = null,
+    val deletedAt: String? = null,
 )
 
 fun User.toDto(): UserDto = UserDto(
@@ -138,4 +140,5 @@ fun Message.toDto(): MessageDto = MessageDto(
     createdAt = createdAt.toString(),
     deliveredAt = deliveredAt?.toString(),
     readAt = readAt?.toString(),
+    deletedAt = deletedAt?.toString(),
 )

@@ -62,13 +62,25 @@ class SchemaMigrator(private val dataSource: DataSource) {
                         matrix_event_json TEXT NOT NULL,
                         delivered_at TIMESTAMP WITH TIME ZONE,
                         read_at TIMESTAMP WITH TIME ZONE,
+                        deleted_at TIMESTAMP WITH TIME ZONE,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
                     )
                     """.trimIndent()
                 )
                 statement.executeUpdate("ALTER TABLE messages ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP WITH TIME ZONE")
                 statement.executeUpdate("ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMP WITH TIME ZONE")
+                statement.executeUpdate("ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE")
                 statement.executeUpdate("CREATE INDEX IF NOT EXISTS messages_chat_created_idx ON messages(chat_id, created_at)")
+                statement.executeUpdate(
+                    """
+                    CREATE TABLE IF NOT EXISTS message_deletions (
+                        message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        deleted_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+                        PRIMARY KEY (message_id, user_id)
+                    )
+                    """.trimIndent()
+                )
             }
         }
     }

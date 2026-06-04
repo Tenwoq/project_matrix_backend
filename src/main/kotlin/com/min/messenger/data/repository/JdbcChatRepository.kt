@@ -81,8 +81,8 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
         dataSource.connection.use { connection ->
             connection.prepareStatement(
                 """
-                INSERT INTO messages (id, chat_id, sender_id, body, matrix_event_json, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO messages (id, chat_id, sender_id, body, matrix_event_json, created_at, deleted_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent()
             ).use { statement ->
                 statement.setObject(1, message.id)
@@ -91,24 +91,31 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
                 statement.setString(4, message.body)
                 statement.setString(5, message.matrixEventJson)
                 statement.setTimestamp(6, Timestamp.from(message.createdAt))
+                statement.setTimestamp(7, message.deletedAt?.let(Timestamp::from))
                 statement.executeUpdate()
             }
         }
         message
     }
 
-    override suspend fun listMessages(chatId: UUID, limit: Int): List<Message> = withContext(Dispatchers.IO) {
+    override suspend fun listMessages(chatId: UUID, ownerId: UUID, limit: Int): List<Message> = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             connection.prepareStatement(
                 """
                 SELECT * FROM messages
                 WHERE chat_id = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM message_deletions
+                      WHERE message_deletions.message_id = messages.id
+                        AND message_deletions.user_id = ?
+                  )
                 ORDER BY created_at DESC
                 LIMIT ?
                 """.trimIndent()
             ).use { statement ->
                 statement.setObject(1, chatId)
-                statement.setInt(2, limit)
+                statement.setObject(2, ownerId)
+                statement.setInt(3, limit)
                 statement.executeQuery().use { result ->
                     buildList { while (result.next()) add(result.toMessage()) }.asReversed()
                 }
@@ -116,12 +123,32 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
         }
     }
 
-    override suspend fun findLastMessage(chatId: UUID): Message? = withContext(Dispatchers.IO) {
+    override suspend fun findLastMessage(chatId: UUID, ownerId: UUID): Message? = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             connection.prepareStatement(
-                "SELECT * FROM messages WHERE chat_id = ? ORDER BY created_at DESC LIMIT 1"
+                """
+                SELECT * FROM messages
+                WHERE chat_id = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM message_deletions
+                      WHERE message_deletions.message_id = messages.id
+                        AND message_deletions.user_id = ?
+                  )
+                ORDER BY created_at DESC
+                LIMIT 1
+                """.trimIndent()
             ).use { statement ->
                 statement.setObject(1, chatId)
+                statement.setObject(2, ownerId)
+                statement.executeQuery().use { result -> if (result.next()) result.toMessage() else null }
+            }
+        }
+    }
+
+    override suspend fun findMessage(messageId: UUID): Message? = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("SELECT * FROM messages WHERE id = ?").use { statement ->
+                statement.setObject(1, messageId)
                 statement.executeQuery().use { result -> if (result.next()) result.toMessage() else null }
             }
         }
@@ -130,10 +157,22 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
     override suspend fun countUnreadMessages(chatId: UUID, ownerId: UUID): Int = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             connection.prepareStatement(
-                "SELECT COUNT(*) FROM messages WHERE chat_id = ? AND sender_id <> ? AND read_at IS NULL"
+                """
+                SELECT COUNT(*) FROM messages
+                WHERE chat_id = ?
+                  AND sender_id <> ?
+                  AND read_at IS NULL
+                  AND deleted_at IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM message_deletions
+                      WHERE message_deletions.message_id = messages.id
+                        AND message_deletions.user_id = ?
+                  )
+                """.trimIndent()
             ).use { statement ->
                 statement.setObject(1, chatId)
                 statement.setObject(2, ownerId)
+                statement.setObject(3, ownerId)
                 statement.executeQuery().use { result ->
                     result.next()
                     result.getInt(1)
@@ -152,6 +191,7 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
                     WHERE chat_id = ?
                       AND sender_id <> ?
                       AND delivered_at IS NULL
+                      AND deleted_at IS NULL
                     RETURNING *
                     """.trimIndent()
                 ).use { statement ->
@@ -176,6 +216,7 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
                     WHERE chat_id = ?
                       AND sender_id <> ?
                       AND (delivered_at IS NULL OR read_at IS NULL)
+                      AND deleted_at IS NULL
                     RETURNING *
                     """.trimIndent()
                 ).use { statement ->
@@ -190,6 +231,40 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
                 }
             }
         }
+
+    override suspend fun hideMessageForUser(messageId: UUID, userId: UUID): Unit = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                """
+                INSERT INTO message_deletions (message_id, user_id)
+                VALUES (?, ?)
+                ON CONFLICT (message_id, user_id) DO NOTHING
+                """.trimIndent()
+            ).use { statement ->
+                statement.setObject(1, messageId)
+                statement.setObject(2, userId)
+                statement.executeUpdate()
+            }
+        }
+    }
+
+    override suspend fun deleteMessageForAll(messageId: UUID, deletedAt: Instant): Message? = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                """
+                UPDATE messages
+                SET deleted_at = COALESCE(deleted_at, ?),
+                    body = ''
+                WHERE id = ?
+                RETURNING *
+                """.trimIndent()
+            ).use { statement ->
+                statement.setTimestamp(1, Timestamp.from(deletedAt))
+                statement.setObject(2, messageId)
+                statement.executeQuery().use { result -> if (result.next()) result.toMessage() else null }
+            }
+        }
+    }
 
     private fun ordered(first: UUID, second: UUID): Pair<UUID, UUID> =
         if (first.toString() < second.toString()) first to second else second to first
@@ -211,4 +286,5 @@ private fun ResultSet.toMessage(): Message = Message(
     createdAt = getTimestamp("created_at").toInstant(),
     deliveredAt = getTimestamp("delivered_at")?.toInstant(),
     readAt = getTimestamp("read_at")?.toInstant(),
+    deletedAt = getTimestamp("deleted_at")?.toInstant(),
 )
