@@ -127,6 +127,44 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
         }
     }
 
+    override suspend fun countUnreadMessages(chatId: UUID, ownerId: UUID): Int = withContext(Dispatchers.IO) {
+        dataSource.connection.use { connection ->
+            connection.prepareStatement(
+                "SELECT COUNT(*) FROM messages WHERE chat_id = ? AND sender_id <> ? AND read_at IS NULL"
+            ).use { statement ->
+                statement.setObject(1, chatId)
+                statement.setObject(2, ownerId)
+                statement.executeQuery().use { result ->
+                    result.next()
+                    result.getInt(1)
+                }
+            }
+        }
+    }
+
+    override suspend fun markMessagesDelivered(chatId: UUID, receiverId: UUID, deliveredAt: Instant): List<Message> =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { connection ->
+                connection.prepareStatement(
+                    """
+                    UPDATE messages
+                    SET delivered_at = COALESCE(delivered_at, ?)
+                    WHERE chat_id = ?
+                      AND sender_id <> ?
+                      AND delivered_at IS NULL
+                    RETURNING *
+                    """.trimIndent()
+                ).use { statement ->
+                    statement.setTimestamp(1, Timestamp.from(deliveredAt))
+                    statement.setObject(2, chatId)
+                    statement.setObject(3, receiverId)
+                    statement.executeQuery().use { result ->
+                        buildList { while (result.next()) add(result.toMessage()) }
+                    }
+                }
+            }
+        }
+
     override suspend fun markMessagesRead(chatId: UUID, readerId: UUID, readAt: Instant): List<Message> =
         withContext(Dispatchers.IO) {
             dataSource.connection.use { connection ->

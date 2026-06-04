@@ -22,18 +22,22 @@ class ChatService(
         val companion = users.findById(companionId) ?: error("User not found")
         val chat = chats.findDirectChat(ownerId, companionId) ?: chats.createDirectChat(ownerId, companionId)
         val lastMessage = chats.findLastMessage(chat.id)?.toDto()
-        return ChatDto(chat.id.toString(), companion.toDto(), lastMessage, chat.createdAt.toString())
+        val unreadCount = chats.countUnreadMessages(chat.id, ownerId)
+        return ChatDto(chat.id.toString(), companion.toDto(), lastMessage, chat.createdAt.toString(), unreadCount)
     }
 
     suspend fun listChats(ownerId: UUID): List<ChatDto> {
         return chats.listUserChats(ownerId).mapNotNull { chat ->
             val companionId = if (chat.firstUserId == ownerId) chat.secondUserId else chat.firstUserId
             val companion = users.findById(companionId) ?: return@mapNotNull null
+            val deliveredMessages = chats.markMessagesDelivered(chat.id, ownerId, Instant.now())
+            deliveredMessages.forEach { broker.publish(chat.id, it.toDto()) }
             ChatDto(
                 id = chat.id.toString(),
                 companion = companion.toDto(),
                 lastMessage = chats.findLastMessage(chat.id)?.toDto(),
                 createdAt = chat.createdAt.toString(),
+                unreadCount = chats.countUnreadMessages(chat.id, ownerId),
             )
         }
     }

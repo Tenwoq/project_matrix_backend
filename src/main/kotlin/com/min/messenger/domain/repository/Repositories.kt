@@ -28,5 +28,7 @@ interface ChatRepository {
     suspend fun createMessage(message: Message): Message
     suspend fun listMessages(chatId: UUID, limit: Int = 80): List<Message>
     suspend fun findLastMessage(chatId: UUID): Message?
+    suspend fun countUnreadMessages(chatId: UUID, ownerId: UUID): Int
+    suspend fun markMessagesDelivered(chatId: UUID, receiverId: UUID, deliveredAt: Instant): List<Message>
     suspend fun markMessagesRead(chatId: UUID, readerId: UUID, readAt: Instant): List<Message>
 }

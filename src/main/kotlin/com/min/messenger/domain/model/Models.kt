@@ -105,6 +105,7 @@ data class ChatDto(
     val companion: UserDto,
     val lastMessage: MessageDto? = null,
     val createdAt: String,
+    val unreadCount: Int = 0,
 )
 
 @Serializable
