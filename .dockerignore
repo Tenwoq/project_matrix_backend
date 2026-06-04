@@ -1,0 +1,11 @@
+.git
+.gradle
+.idea
+.kotlin
+build
+out
+*.iml
+.DS_Store
+.env
+.env.*
+!gradle/wrapper/gradle-wrapper.jar

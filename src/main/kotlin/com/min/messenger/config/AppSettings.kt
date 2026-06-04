@@ -16,6 +16,7 @@ data class AppSettings(
                 database = DatabaseSettings.fromUrl(readRequired("MIN_DATABASE_URL")),
                 firebase = FirebaseSettings(
                     credentialsPath = read("MIN_FIREBASE_CREDENTIALS_PATH") ?: read("GOOGLE_APPLICATION_CREDENTIALS"),
+                    credentialsJson = read("MIN_FIREBASE_CREDENTIALS_JSON"),
                 ),
                 jwt = JwtSettings(
                     secret = readRequired("MIN_JWT_SECRET"),
@@ -29,7 +30,10 @@ data class AppSettings(
     }
 }
 
-data class FirebaseSettings(val credentialsPath: String?)
+data class FirebaseSettings(
+    val credentialsPath: String?,
+    val credentialsJson: String?,
+)
 
 data class JwtSettings(
     val secret: String,

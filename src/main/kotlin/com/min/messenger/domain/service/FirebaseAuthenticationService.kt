@@ -11,6 +11,7 @@ import com.min.messenger.domain.repository.UserRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.mindrot.jbcrypt.BCrypt
+import java.io.ByteArrayInputStream
 import java.io.FileInputStream
 import java.time.Instant
 import java.util.Locale
@@ -61,10 +62,13 @@ class FirebaseAuthenticationService(
 
     private fun initializeFirebaseApp(): FirebaseApp {
         FirebaseApp.getApps().firstOrNull { it.name == FIREBASE_APP_NAME }?.let { return it }
-        val credentials = settings.credentialsPath
-            ?.takeIf { it.isNotBlank() }
-            ?.let { FileInputStream(it).use(GoogleCredentials::fromStream) }
-            ?: GoogleCredentials.getApplicationDefault()
+        val credentials = when {
+            !settings.credentialsJson.isNullOrBlank() ->
+                ByteArrayInputStream(settings.credentialsJson.toByteArray()).use(GoogleCredentials::fromStream)
+            !settings.credentialsPath.isNullOrBlank() ->
+                FileInputStream(settings.credentialsPath).use(GoogleCredentials::fromStream)
+            else -> GoogleCredentials.getApplicationDefault()
+        }
         val options = FirebaseOptions.builder()
             .setCredentials(credentials)
             .build()
