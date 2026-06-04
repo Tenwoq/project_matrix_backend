@@ -15,6 +15,7 @@ permissions:
 
 env:
   IMAGE_NAME: ghcr.io/tenwoq/project_matrix_backend
+  DOKPLOY_WEBHOOK_URL: https://dokploy.okak.club/api/deploy/compose/tDMmgEaour8HCMtRVaHmm
 
 jobs:
   build:
@@ -59,5 +60,5 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trigger Dokploy
-        if: github.event_name == 'push' && secrets.DOKPLOY_WEBHOOK_URL != ''
-        run: curl -fsSL -X POST "${{ secrets.DOKPLOY_WEBHOOK_URL }}"
+        if: github.event_name == 'push'
+        run: curl -fsSL -X POST "${{ env.DOKPLOY_WEBHOOK_URL }}"
