@@ -4,6 +4,7 @@ import com.min.messenger.domain.model.Chat
 import com.min.messenger.domain.model.Message
 import com.min.messenger.domain.model.PendingRegistration
 import com.min.messenger.domain.model.User
+import java.time.Instant
 import java.util.UUID
 
 interface UserRepository {
@@ -27,4 +28,5 @@ interface ChatRepository {
     suspend fun createMessage(message: Message): Message
     suspend fun listMessages(chatId: UUID, limit: Int = 80): List<Message>
     suspend fun findLastMessage(chatId: UUID): Message?
+    suspend fun markMessagesRead(chatId: UUID, readerId: UUID, readAt: Instant): List<Message>
 }

@@ -85,6 +85,11 @@ fun Application.configureRoutes(
                     val request = call.receive<SendMessageRequest>()
                     call.respond(HttpStatusCode.Created, chatService.sendMessage(owner.id, call.chatId(), request.body))
                 }
+
+                put("/{chatId}/messages/read") {
+                    val owner = call.firebaseUser(firebaseAuthentication)
+                    call.respond(chatService.markMessagesRead(owner.id, call.chatId()))
+                }
             }
         }
 

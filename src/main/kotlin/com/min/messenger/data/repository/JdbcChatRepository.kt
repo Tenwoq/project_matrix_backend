@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.sql.ResultSet
 import java.sql.Timestamp
+import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -126,6 +127,32 @@ class JdbcChatRepository(private val dataSource: DataSource) : ChatRepository {
         }
     }
 
+    override suspend fun markMessagesRead(chatId: UUID, readerId: UUID, readAt: Instant): List<Message> =
+        withContext(Dispatchers.IO) {
+            dataSource.connection.use { connection ->
+                connection.prepareStatement(
+                    """
+                    UPDATE messages
+                    SET delivered_at = COALESCE(delivered_at, ?),
+                        read_at = COALESCE(read_at, ?)
+                    WHERE chat_id = ?
+                      AND sender_id <> ?
+                      AND (delivered_at IS NULL OR read_at IS NULL)
+                    RETURNING *
+                    """.trimIndent()
+                ).use { statement ->
+                    val timestamp = Timestamp.from(readAt)
+                    statement.setTimestamp(1, timestamp)
+                    statement.setTimestamp(2, timestamp)
+                    statement.setObject(3, chatId)
+                    statement.setObject(4, readerId)
+                    statement.executeQuery().use { result ->
+                        buildList { while (result.next()) add(result.toMessage()) }
+                    }
+                }
+            }
+        }
+
     private fun ordered(first: UUID, second: UUID): Pair<UUID, UUID> =
         if (first.toString() < second.toString()) first to second else second to first
 }
@@ -144,4 +171,6 @@ private fun ResultSet.toMessage(): Message = Message(
     body = getString("body"),
     matrixEventJson = getString("matrix_event_json"),
     createdAt = getTimestamp("created_at").toInstant(),
+    deliveredAt = getTimestamp("delivered_at")?.toInstant(),
+    readAt = getTimestamp("read_at")?.toInstant(),
 )

@@ -60,10 +60,14 @@ class SchemaMigrator(private val dataSource: DataSource) {
                         sender_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                         body TEXT NOT NULL,
                         matrix_event_json TEXT NOT NULL,
+                        delivered_at TIMESTAMP WITH TIME ZONE,
+                        read_at TIMESTAMP WITH TIME ZONE,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
                     )
                     """.trimIndent()
                 )
+                statement.executeUpdate("ALTER TABLE messages ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP WITH TIME ZONE")
+                statement.executeUpdate("ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMP WITH TIME ZONE")
                 statement.executeUpdate("CREATE INDEX IF NOT EXISTS messages_chat_created_idx ON messages(chat_id, created_at)")
             }
         }

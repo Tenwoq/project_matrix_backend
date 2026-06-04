@@ -30,6 +30,8 @@ data class Message(
     val body: String,
     val matrixEventJson: String,
     val createdAt: Instant,
+    val deliveredAt: Instant?,
+    val readAt: Instant?,
 )
 
 @Serializable
@@ -113,6 +115,8 @@ data class MessageDto(
     val body: String,
     val matrixEventJson: String,
     val createdAt: String,
+    val deliveredAt: String? = null,
+    val readAt: String? = null,
 )
 
 fun User.toDto(): UserDto = UserDto(
@@ -130,4 +134,6 @@ fun Message.toDto(): MessageDto = MessageDto(
     body = body,
     matrixEventJson = matrixEventJson,
     createdAt = createdAt.toString(),
+    deliveredAt = deliveredAt?.toString(),
+    readAt = readAt?.toString(),
 )

@@ -59,9 +59,20 @@ class ChatService(
                 body = trimmed,
                 matrixEventJson = matrixEvents.textMessageEvent(id, chat.id, sender.matrixUserId, trimmed, createdAt),
                 createdAt = createdAt,
+                deliveredAt = null,
+                readAt = null,
             )
         ).toDto()
         broker.publish(chat.id, message)
         return message
+    }
+
+    suspend fun markMessagesRead(ownerId: UUID, chatId: UUID): List<MessageDto> {
+        val chat = chats.findChatForUser(chatId, ownerId) ?: error("Chat not found")
+        return chats.markMessagesRead(chat.id, ownerId, Instant.now())
+            .map { it.toDto() }
+            .also { messages ->
+                messages.forEach { broker.publish(chat.id, it) }
+            }
     }
 }
