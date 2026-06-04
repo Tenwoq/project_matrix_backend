@@ -72,18 +72,26 @@ class JdbcUserRepository(private val dataSource: DataSource) : UserRepository {
         findById(userId)
     }
 
-    override suspend fun updateProfile(userId: UUID, displayName: String, profileStatus: String): User? = withContext(Dispatchers.IO) {
+    override suspend fun updateProfile(
+        userId: UUID,
+        username: String,
+        displayName: String,
+        profileStatus: String,
+        matrixUserId: String,
+    ): User? = withContext(Dispatchers.IO) {
         dataSource.connection.use { connection ->
             connection.prepareStatement(
                 """
                 UPDATE users
-                SET display_name = ?, profile_status = ?
+                SET username = ?, display_name = ?, profile_status = ?, matrix_user_id = ?
                 WHERE id = ?
                 """.trimIndent()
             ).use { statement ->
-                statement.setString(1, displayName)
-                statement.setString(2, profileStatus)
-                statement.setObject(3, userId)
+                statement.setString(1, username)
+                statement.setString(2, displayName)
+                statement.setString(3, profileStatus)
+                statement.setString(4, matrixUserId)
+                statement.setObject(5, userId)
                 statement.executeUpdate()
             }
         }

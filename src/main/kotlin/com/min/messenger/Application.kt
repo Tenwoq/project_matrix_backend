@@ -40,5 +40,5 @@ fun Application.module() {
     configureHttp()
     configureStatusPages()
     configureWebSockets()
-    configureRoutes(firebaseAuthentication, chatService, userRepository, broker)
+    configureRoutes(firebaseAuthentication, chatService, userRepository, broker, settings.matrixServerName)
 }

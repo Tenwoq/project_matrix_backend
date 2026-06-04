@@ -21,6 +21,7 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import java.util.Locale
 import java.util.UUID
 
 fun Application.configureRoutes(
@@ -28,6 +29,7 @@ fun Application.configureRoutes(
     chatService: ChatService,
     userRepository: UserRepository,
     broker: ChatEventBroker,
+    matrixServerName: String,
 ) {
     routing {
         get("/") {
@@ -51,10 +53,19 @@ fun Application.configureRoutes(
             put("/profile") {
                 val user = call.firebaseUser(firebaseAuthentication)
                 val request = call.receive<UpdateProfileRequest>()
+                val username = normalizeUsername(request.username, user.username)
                 val displayName = request.displayName.trim().take(80)
                 val profileStatus = request.profileStatus.trim().take(140)
                 require(displayName.isNotBlank()) { "Display name is required" }
-                val updated = userRepository.updateProfile(user.id, displayName, profileStatus)
+                val existing = userRepository.findByUsername(username)
+                require(existing == null || existing.id == user.id) { "Nickname is already used" }
+                val updated = userRepository.updateProfile(
+                    user.id,
+                    username,
+                    displayName,
+                    profileStatus,
+                    "@${username.toMatrixLocalpart()}:$matrixServerName",
+                )
                     ?: throw IllegalArgumentException("User not found")
                 call.respond(updated.toDto())
             }
@@ -108,3 +119,15 @@ private fun ApplicationCall.bearerToken(): String {
 
 private fun ApplicationCall.chatId(): UUID =
     UUID.fromString(parameters["chatId"] ?: throw IllegalArgumentException("Invalid chat id"))
+
+private fun normalizeUsername(value: String, current: String): String {
+    val raw = value.trim().removePrefix("@").lowercase(Locale.ROOT)
+    if (raw == current.lowercase(Locale.ROOT)) return current
+    require(raw.matches(Regex("[a-z0-9_.]{3,32}"))) {
+        "Nickname must be 3-32 characters: a-z, 0-9, underscore or dot"
+    }
+    return raw
+}
+
+private fun String.toMatrixLocalpart(): String =
+    replace(Regex("[^a-z0-9_.=-]"), "_").take(64).trim('_').ifBlank { "user" }

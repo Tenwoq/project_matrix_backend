@@ -58,6 +58,7 @@ data class UserDto(
 
 @Serializable
 data class UpdateProfileRequest(
+    val username: String,
     val displayName: String,
     val profileStatus: String,
 )
